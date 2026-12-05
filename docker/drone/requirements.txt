@@ -14,6 +14,9 @@ tflite-runtime==2.13.0
 numpy==1.24.4
 opencv-python==4.13.0.92
 
+# QR codes in detection_overlay.py (A11): pure Python over libzbar0, which the Dockerfile installs
+pyzbar==0.1.9
+
 # their dependencies
 certifi==2026.4.22
 charset-normalizer==3.4.7

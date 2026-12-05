@@ -3,16 +3,17 @@
 #     -v ~/.Xauthority:/root/.Xauthority -v ~/catkin_ws:/root/catkin_ws --network=host --name ros-container
 #
 # On the drone, in this folder, as your user (no sudo: with sudo ~ becomes /root):
-#   docker-compose up -d               # creates and starts ros-container (the image must exist or be
-#                                      # built: "docker-compose build", see the Dockerfile)
+#   docker compose up -d               # creates and starts ros-container (the image must exist or be
+#                                      # built: "docker compose build", see the Dockerfile)
 #   docker exec -it ros-container bash
 # start_ros.sh does not change: it only runs "docker start ros-container".
 # If a hand-made ros-container already exists, rename it first (docker rename ros-container ros-container-old).
 services:
   ros:
-    image: gaivotas/ros-noetic-drone:latest
+    image: droneifsc-ros1-drone:v1
     build:
       context: ../..
+      # relative to the context (the repository root), not to this folder
       dockerfile: docker/drone/Dockerfile
     container_name: ros-container
     # Host network: ROS opens random ports (nodes, services) and MAVROS receives the FCU over UDP —

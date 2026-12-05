@@ -9,7 +9,7 @@
 #
 # Build — the context is the repository root:
 #   cd ~/catkin_ws/src/gaivotas_ccd2026
-#   docker build -f docker/ground_station/Dockerfile -t gaivotas/ros-noetic-laptop .
+#   docker build -f docker/ground_station/Dockerfile -t droneifsc-ros1-laptop:v1 .
 #   (or, in docker/ground_station: docker compose build)
 FROM ros:noetic-ros-core
 

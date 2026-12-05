@@ -10,12 +10,12 @@
 #   docker exec -it ros-container bash                                          # master = drone (*)
 #   docker exec -it -e ROS_MASTER_URI=http://127.0.0.1:11311 ros-container bash # simulation
 # (*) the drone's address is not in git: put DRONE_IP=<ip address of the Pi> into a .env file next
-#     to this one (git ignores it; docker compose reads it by itself). Without it the master is local.
+#     to this one (git ignores it;  docker compose reads it by itself). Without it the master is local.
 #     The same file takes MY_ROS_IFACE when the laptop's Wi-Fi is not wlp1s0 (see environment below).
 # If the old ros-container still exists, rename it first (docker rename ros-container ros-container-old).
 services:
   ros:
-    image: gaivotas/ros-noetic-laptop:latest
+    image: droneifsc/ros-noetic-laptop:latest
     build:
       context: ../..
       dockerfile: docker/ground_station/Dockerfile

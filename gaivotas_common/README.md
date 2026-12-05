@@ -79,12 +79,13 @@ Backends (`~backend`):
 
 | Backend | Model | Notes |
 |---|---|---|
-| `yolo` (default) | YOLO11n-pose, NCNN, input 320 px (`base_pouso/yolo11n/320_ncnn_model`) | confidence threshold 0.4; needs `pip install ultralytics` |
+| `yolo` (default) | YOLO11n-pose, NCNN, input 320 px (`base_pouso/yolo11n/320/base_pouso_ncnn_model`) | confidence threshold 0.4; needs `pip install ultralytics` |
 | `mobilenetv2` | MobileNetV2 heatmap, TFLite | slower in our tests, kept as a fallback; needs `tflite-runtime` |
 
-`~model` points to another file. Inputs of 640/992/1216 px see smaller (farther) bases but
-are slower; `yolo11m` at 1280 px is the "teacher" used offline for pre-labelling, not for
-flight.
+`~model` points to another file. YOLO11n at 640 px (`base_pouso/yolo11n/640/base_pouso_ncnn_model`)
+sees smaller (farther) bases but is slower; `yolo11m` at 1280 px is the "teacher" used offline
+for pre-labelling, not for flight. The 992/1216 px models in `ai_models/gauge/` detect a gauge
+(manometer), not the landing base — don't use them with `base_reader`.
 
 The altitude estimate is `Z = ALT_SCALE / d`, where `d` is the distance in pixels between the
 centre and a corner. `ALT_SCALE` (in `base_reader.py`) depends on the base size and the

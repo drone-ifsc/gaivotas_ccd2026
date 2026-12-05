@@ -125,7 +125,7 @@ def main():
 
 	if backend == 'mobilenetv2':
 		model_path = rospy.get_param('~model',
-							  os.path.join(ai_dir, 'base_pouso/mobilenetv2/mobilenetv2_heatmap_pose_fp16.tflite'))
+							  os.path.join(ai_dir, 'base_pouso/mobilenetv2/640/base_pouso_heatmap_fp16.tflite'))
 		num_threads = int(rospy.get_param('~num_threads', 4))   # ~ n de nucleos fisicos; 16 oversubscreve
 		model = load_tflite(model_path, num_threads=num_threads)
 		find_fn = find_tflite
@@ -134,7 +134,7 @@ def main():
 	elif backend == 'yolo':
 		from ultralytics import YOLO
 		model_path = rospy.get_param('~model',
-							  os.path.join(ai_dir, 'base_pouso/yolo11n/320_ncnn_model'))
+							  os.path.join(ai_dir, 'base_pouso/yolo11n/320/base_pouso_ncnn_model'))
 		model = YOLO(model_path, task='pose')
 		find_fn = find
 		rospy.loginfo("Backend YOLO Pose (ncnn) carregado: %s", model_path)

@@ -30,8 +30,13 @@ building the image is the ROS installation. Each machine has its own folder:
 
 | Machine | Folder | Image | Container |
 |---|---|---|---|
-| drone (arm64) | [docker/drone](docker/drone/) | `gaivotas/ros-noetic-drone` | `ros-container` |
-| laptop (x86_64) | [docker/ground_station](docker/ground_station/) | `gaivotas/ros-noetic-laptop` | `ros-container` |
+| drone (arm64) | [docker/drone](docker/drone/) | `droneifsc-ros1-drone:v1` | `ros-container` |
+| laptop (x86_64) | [docker/ground_station](docker/ground_station/) | `droneifsc-ros1-laptop:v1` | `ros-container` |
+
+`docker compose` takes the `docker-compose.yml` of the folder you are in, so every
+`docker compose …` command is run **in that machine's folder**: `docker/drone` on the Pi,
+`docker/ground_station` on the laptop. In the wrong folder it builds and starts the other
+machine's container.
 
 **The code is not inside the image.** The host folder `~/catkin_ws` is mounted into the
 container as `/root/catkin_ws`: it is one and the same folder seen from two sides.
@@ -91,15 +96,10 @@ docker run --rm hello-world     # prints "Hello from Docker!"
 docker compose version          # Docker Compose version v2.x
 ```
 
-(Older guides and comments use `docker-compose` with a dash: that is the old version of the
-same tool; `docker compose` with a space does the same.)
-
 ### 3. Get the repository
 
-The repository and its submodules (`ai_models`, `camera_correction`) are public and are
-cloned over HTTPS: no GitHub account or SSH key is needed to get them. Clone **on the host**,
-into the folder the container will see. The `--recurse-submodules` matters: without it the
-models and the camera calibrations are missing.
+Clone **on the host**, into the folder the container will see. The `--recurse-submodules`
+matters: without it the models and the camera calibrations are missing.
 
 ```bash
 # host (Pi)
@@ -113,11 +113,6 @@ Why on the host and not in the container: the container is created from the imag
 image is built from this repository (the `Dockerfile` is in it) — so the first clone happens
 before there is any container.
 
-Only pushing needs your GitHub login: over HTTPS git asks for your user name and a personal
-access token instead of the password (GitHub → *Settings* → *Developer settings* →
-*Personal access tokens*). An older clone made over SSH is switched to HTTPS as described in
-the [FAQ](FAQ.md#an-old-clone-asks-for-an-ssh-key-permission-denied-publickey).
-
 ### 4. Build the image
 
 This is the actual ROS installation. It downloads Ubuntu 20.04 + ROS, MAVROS, PyTorch and
@@ -127,12 +122,11 @@ dropped SSH connection does not kill it:
 ```bash
 # host (Pi)
 cd ~/catkin_ws/src/gaivotas_ccd2026/docker/drone
-tmux new -s build
 docker compose build
 ```
 
 `Ctrl+b` then `d` leaves it running in the background, `tmux attach -t build` comes back.
-When it ends, `docker images` lists `gaivotas/ros-noetic-drone   latest`.
+When it ends, `docker images` lists `droneifsc-ros1-drone   v1`.
 
 The image can also be built on the laptop and copied to the Pi (useful when the Pi has no
 internet) — the commands are in the header of [docker/drone/Dockerfile](docker/drone/Dockerfile);
@@ -141,7 +135,8 @@ emulating ARM on the laptop is slow, though.
 ### 5. Create the container
 
 ```bash
-# host (Pi), still in ~/catkin_ws/src/gaivotas_ccd2026/docker/drone
+# host (Pi)
+cd ~/catkin_ws/src/gaivotas_ccd2026/docker/drone   # the drone's folder
 [ -e ~/.Xauthority ] || touch ~/.Xauthority   # see the note below
 docker ps -a                                  # is there already a container called ros-container?
 docker rename ros-container ros-container-old # only if there is (an old hand-made one)
@@ -209,14 +204,46 @@ Wi-Fi (`rostopic`, `rqt_image_view`), rosbags, and the Gazebo simulation. Requir
 
 ### 1. Docker, git, repository
 
-The same as on the drone, on the laptop:
+Check the system — the laptop image is built for 64-bit Intel/AMD processors:
 
-1. Install Docker and git — [drone step 2](#2-install-docker-and-git) (log out of the desktop
-   session and back in, or reboot, after `usermod`).
-2. Clone into `~/catkin_ws/src` — [drone step 3](#3-get-the-repository).
+```bash
+# host (laptop)
+uname -m          # must print x86_64
+lsb_release -ds   # Ubuntu 22.04 or 24.04
+df -h ~           # free space: keep 15 GB free
+```
 
-If `~/catkin_ws/src` already has other packages, they will be built too by `catkin build`; for
-a first install a workspace with only this repository is the least trouble.
+Install Docker and git:
+
+```bash
+# host (laptop)
+sudo apt update && sudo apt install -y git curl
+curl -fsSL https://get.docker.com | sh       # official Docker install script (engine + compose)
+sudo usermod -aG docker $USER                # lets your user run docker without sudo
+```
+
+Log out of the desktop session and back in, or reboot: the `docker` group only applies to new
+logins, a new terminal window is not enough. Check:
+
+```bash
+# host (laptop)
+docker run --rm hello-world     # prints "Hello from Docker!"
+docker compose version          # Docker Compose version v2.x
+```
+
+Get the repository. Clone **on the host**, into `~/catkin_ws/src` — the folder the container
+will see; `--recurse-submodules` brings the models and the camera calibrations:
+
+```bash
+# host (laptop)
+mkdir -p ~/catkin_ws/src
+cd ~/catkin_ws/src
+git clone --recurse-submodules https://github.com/drone-ifsc/gaivotas_ccd2026.git
+ls gaivotas_ccd2026/gaivotas_common/scripts/ai_models    # must not be empty
+```
+
+The image is built from this repository, so the clone has to exist before there is any
+container.
 
 ### 2. Let the container open windows
 
@@ -243,42 +270,25 @@ mkdir -p ~/.config/pulse && [ -e ~/.config/pulse/cookie ] || touch ~/.config/pul
 windows usually still open (through Xwayland); if Gazebo misbehaves, log out and pick
 *Ubuntu on Xorg* with the gear icon on the login screen.
 
-### 3. The drone's address and your Wi-Fi interface
+### 3. The drone's address
 
-Two settings of the container are personal, so they are not kept in git but in a `.env` file
-next to `docker-compose.yml` (git ignores it, docker compose reads it by itself):
-
-- `DRONE_IP` — the container connects to the drone's ROS master when it knows the drone's IP;
-- `MY_ROS_IFACE` — the network interface whose address becomes the laptop's `ROS_IP`, the
-  address the drone's nodes connect back to. The default is `wlp1s0`, our laptop's Wi-Fi; yours
-  may be called differently (`wlo1`, `wlp2s0`, …).
+The container connects to the drone's ROS master by the drone's IP, kept in a `.env` file next
+to `docker-compose.yml` (git ignores it, docker compose reads it by itself):
 
 ```bash
 # host (laptop)
 cd ~/catkin_ws/src/gaivotas_ccd2026/docker/ground_station
 echo "DRONE_IP=<ip address of the Pi>" > .env
-ip -br addr                                          # your Wi-Fi: the wl… line with your address
-echo "MY_ROS_IFACE=<your Wi-Fi interface>" >> .env   # only if it is not wlp1s0
 ```
 
-Without `DRONE_IP` everything still works, only with a local master (enough for the
-simulation). Changing `.env` later: edit it, then `docker compose up -d` (recreates the
-container with the new values).
-
-`ROS_IP` follows the interface, not the network: if one day the laptop is connected another
-way (Ethernet cable, USB tethering from a phone, a USB Wi-Fi adapter), `MY_ROS_IFACE` has to
-name that interface, or ROS stops getting data from the drone (see
-[Installation problems](#rostopic-list-shows-the-drones-topics-but-rostopic-echo-prints-nothing)).
-The same goes for the drone, whose default is `wlan0`: if the laptop reaches the Pi through
-something other than its Wi-Fi, put `MY_ROS_IFACE=<interface>` into `docker/drone/.env` on the
-Pi and run `docker compose up -d` there.
+Without it everything still works, only with a local master (enough for the simulation).
+Changing `.env` later: edit it, then `docker compose up -d` (recreates the container).
 
 ### 4. Build the image and create the container
 
 ```bash
-# host (laptop), in ~/catkin_ws/src/gaivotas_ccd2026/docker/ground_station
-docker ps -a                                  # is there already a container called ros-container?
-docker rename ros-container ros-container-old # only if there is
+# host (laptop)
+cd ~/catkin_ws/src/gaivotas_ccd2026/docker/ground_station   # the laptop's folder, not docker/drone
 docker compose up -d --build                  # builds the image (long, the first time) and starts the container
 docker ps                                     # ros-container ... Up
 ```
@@ -332,8 +342,8 @@ echo $ROS_IP          # the laptop's Wi-Fi address, the drone connects back to i
 rostopic list         # the drone's topics
 ```
 
-If `ROS_IP` is not your Wi-Fi address, `MY_ROS_IFACE` in `.env` is missing or wrong — see
-[step 3](#3-the-drones-address-and-your-wi-fi-interface).
+If the topic names show up but no data arrives, see
+[Installation problems](#rostopic-list-shows-the-drones-topics-but-rostopic-echo-prints-nothing).
 
 ### 8. ArduPilot SITL (only for the simulation)
 
@@ -442,9 +452,11 @@ container from a desktop terminal: `docker compose up -d --force-recreate`.
 
 **Why:** `ROS_IP` on one of the machines is not an address the other one can reach. The master
 only hands out addresses; the data goes straight from node to node, to the `ROS_IP` each node
-announced. It happens when the machine is connected through another interface than
-`MY_ROS_IFACE` (Ethernet cable, USB tethering, another Wi-Fi adapter): `ros_env.sh` then uses
-the wrong interface's address or falls back to a guess (docker0's `172.17.0.1`, `127.0.0.1`).
+announced. `ros_env.sh` takes `ROS_IP` from the interface `MY_ROS_IFACE` — by default `wlp1s0`
+on the laptop (our laptop's Wi-Fi) and `wlan0` on the Pi. It goes wrong when your laptop's
+Wi-Fi has another name (`wlo1`, `wlp2s0`, …) or a machine is connected another way (Ethernet
+cable, USB tethering, another Wi-Fi adapter): `ros_env.sh` then uses the wrong interface's
+address or falls back to a guess (docker0's `172.17.0.1`, `127.0.0.1`).
 **Fix:** `echo $ROS_IP` in the container on both machines, and `ip -br addr` on the host to see
 which interface has the address of the shared network. Put `MY_ROS_IFACE=<that interface>` into
 the `.env` next to that machine's `docker-compose.yml` and run `docker compose up -d` there.

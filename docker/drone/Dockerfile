@@ -7,24 +7,26 @@
 #
 # Build — the context is the repository root (because of build_libcamera.sh); needs internet:
 #   on the drone:   cd ~/catkin_ws/src/gaivotas_ccd2026
-#                   docker build -f docker/drone/Dockerfile -t gaivotas/ros-noetic-drone .
+#                   docker build -f docker/drone/Dockerfile -t droneifsc-ros1-drone:v1 .
 #   on the laptop (x86, emulating arm64; binfmt has to be registered once per boot):
 #                   docker run --privileged --rm tonistiigi/binfmt --install arm64
-#                   docker build --platform linux/arm64 -f docker/drone/Dockerfile -t gaivotas/ros-noetic-drone .
-#                   docker save gaivotas/ros-noetic-drone | gzip | ssh <your user here>@<ip address of the Pi> 'gunzip | docker load'
+#                   docker build --platform linux/arm64 -f docker/drone/Dockerfile -t droneifsc-ros1-drone:v1 .
+#                   docker save droneifsc-ros1-drone:v1 | gzip | ssh <your user here>@<ip address of the Pi> 'gunzip | docker load'
 FROM ros:noetic-ros-core
 
 ARG DEBIAN_FRONTEND=noninteractive
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# ROS: MAVROS, vision, tf, compressed image transport; build and everyday tools
+# ROS: MAVROS, vision, tf, compressed image transport; build and everyday tools. libzbar0 is the
+# library under pyzbar (QR codes in detection_overlay.py): focal has no python3-pyzbar package,
+# so pyzbar itself comes from pip (requirements.txt)
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-noetic-mavros ros-noetic-mavros-extras \
         ros-noetic-aruco-detect \
         ros-noetic-cv-bridge ros-noetic-image-transport ros-noetic-compressed-image-transport \
         ros-noetic-tf ros-noetic-tf2-ros ros-noetic-tf2-geometry-msgs \
         python3-catkin-tools python3-pip python3-dev python3-numpy python3-opencv python3-yaml \
-        python3-pyzbar \
+        libzbar0 \
         build-essential cmake git \
         tmux htop nano less iproute2 iputils-ping net-tools \
     && rm -rf /var/lib/apt/lists/*

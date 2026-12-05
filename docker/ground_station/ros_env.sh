@@ -1,7 +1,7 @@
 # ROS environment of the laptop's container, sourced at the end of ~/.bashrc (interactive shells
 # only).
 
-# Master: the drone when DRONE_IP is set — docker-compose passes it from docker/ground_station/.env
+# Master: the drone when DRONE_IP is set — docker compose passes it from docker/ground_station/.env
 # (DRONE_IP=<ip address of the Pi>; git ignores .env files), otherwise a local master. For the
 # simulation open the shell with a local master:
 #   docker exec -it -e ROS_MASTER_URI=http://127.0.0.1:11311 ros-container bash
